@@ -28,7 +28,7 @@ export const poConfig: DocTypeConfig = {
       values: {
         project: "Cedar Ridge K-8 School — Phase 2",
         vendor: "Cascade Steel & Supply — Attn: D. Whitmore",
-        shipTo: "Cedar Ridge K-8 jobsite — 4180 Cedar Ridge Rd, laydown area B (deliveries 7:00–14:00)",
+        shipTo: "Cedar Ridge K-8 jobsite — 4800 Cedar Ridge Rd, laydown area B (deliveries 7:00–14:00)",
         needBy: "August 14, 2026",
         items:
           "12, TON, #6 rebar, ASTM A615 Gr. 60, cut & bent per placing drawings R-102, $1,240.00/TON\n" +

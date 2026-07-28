@@ -18,5 +18,5 @@ export function getDocType(id: string): DocTypeConfig {
 }
 
 export function isDocTypeId(id: string): id is DocTypeId {
-  return id === "po" || id === "subcontract" || id === "rfi";
+  return id in DOC_TYPES;
 }

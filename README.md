@@ -1,6 +1,6 @@
 # CivilFLOW
 
-**Contract-grade construction paperwork, drafted from your own standards — with citations, review flags, and evals built in.**
+**Construction paperwork drafted from your own standards — with citations, review flags, and evals built in.**
 
 `Next.js 16` · `TypeScript` · `Claude API (structured outputs)` · `Hybrid RAG` · `Zero-setup demo mode`
 
@@ -18,7 +18,7 @@ The failure mode of naive "AI drafting" here is worse than the manual process: a
 
 ## What it does
 
-- **Three drafting studios** — Purchase Order, Subcontract, and RFI, each a config-driven workflow (`src/lib/docTypes/`) with its own input form, retrieval hints, system prompt, and deterministic composer. Adding a fourth document type means adding one config file.
+- **Three drafting studios** — Purchase Order, Subcontract, and RFI, each a config-driven workflow (`src/lib/docTypes/`) with its own input form, retrieval hints, system prompt, and deterministic composer. Adding a fourth document type means writing one config file and registering it in the doc-type registry.
 - **Grounded citations** — retrieved corpus chunks enter the prompt as `<source id="S1">` blocks; every draft section carries a `citations` array of the handles that ground it, rendered in the UI next to the text they support.
 - **Review flags (human-in-the-loop)** — the draft schema requires a `flags` array: assumptions made, missing inputs, unusual terms, each with `info`/`warning`/`critical` severity. The engine's contract is to surface uncertainty, not paper over it.
 - **Knowledge explorer** — browse every indexed document and fire live queries at the hybrid retriever, with BM25, cosine, and RRF-fused scores shown side by side (`/knowledge`).
@@ -28,23 +28,24 @@ The failure mode of naive "AI drafting" here is worse than the manual process: a
 
 ```mermaid
 flowchart LR
-    A[Field input] --> B[Guardrails\ninjection scan + sanitation]
-    B --> C[Hybrid retrieval]
-    subgraph C [Hybrid retrieval]
+    A[Field input] --> B["Guardrails<br/>injection scan + sanitation"]
+    B --> C1
+    B --> C2
+    subgraph HR [Hybrid retrieval]
         C1[BM25] --> C3[RRF fusion]
-        C2[Hashed embeddings\ncosine] --> C3
-        C3 --> C4[Metadata rerank\nby doc type]
+        C2["Hashed embeddings<br/>cosine"] --> C3
+        C3 --> C4["Metadata rerank<br/>by doc type"]
     end
-    C4 --> D[Prompt assembly\nsource blocks S1…Sk]
+    C4 --> D["Prompt assembly<br/>source blocks S1…Sk"]
     D --> E{Mode}
-    E -->|Live| F[Claude\nstructured outputs]
-    E -->|Demo / fallback| G[Deterministic\ncomposition engine]
-    F --> H[Validation\nschema + citation audit]
+    E -->|Live| F["Claude<br/>structured outputs"]
+    E -->|Demo / fallback| G["Deterministic<br/>composition engine"]
+    F --> H["Validation<br/>schema + citation audit"]
     G --> H
     H --> I[Draft + flags + telemetry]
 ```
 
-Every request through `generateDocument` (`src/lib/llm/generate.ts`) passes five instrumented stages:
+Every request through `generateDocument` (`src/lib/llm/generate.ts`) passes up to five instrumented stages — prompt assembly runs only in Live Mode; the deterministic composer builds directly from the retrieval set, so Demo Mode telemetry shows four:
 
 1. **Guardrails** (`src/lib/llm/guardrails.ts`) — field values are clamped to a length budget and scanned against prompt-injection heuristics (instruction overrides, role reassignment, context-delimiter spoofing) before anything reaches the prompt. Findings are reported, not silently dropped.
 2. **Hybrid retrieval** (`src/lib/rag/retriever.ts`) — the query (user input + doc-type steering terms) is scored against every chunk by Okapi BM25 (`src/lib/rag/bm25.ts`) and by cosine over feature-hashed embeddings (`src/lib/rag/embed.ts`). The two rankings are combined with Reciprocal Rank Fusion, then lightly re-ranked with a metadata boost for chunks curated for the active document type. The index (`src/lib/rag/index.ts`) is built once per process from `src/data/corpus/*.json` via a paragraph-packing chunker with clause-boundary overlap (`src/lib/rag/chunker.ts`).
@@ -110,10 +111,12 @@ src/
 │   ├── evals/                 # Eval harness UI
 │   └── api/                   # generate · retrieve · corpus · evals
 ├── lib/
-│   ├── rag/                   # chunker · bm25 · embed · retriever · index
+│   ├── rag/                   # chunker · tokenize · bm25 · embed · retriever · index
 │   ├── llm/                   # guardrails · prompts · schema · client · generate
-│   ├── docTypes/              # po · subcontract · rfi configs + demo composers
+│   ├── docTypes/              # po · subcontract · rfi configs + demoKit composers
 │   ├── evals/                 # golden set + runner
+│   ├── corpus.ts              # knowledge-base loader
+│   ├── markdown.ts            # draft → .md export
 │   ├── telemetry.ts           # stage timing + cost accounting
 │   └── types.ts               # the shared domain contract
 ├── components/                # DraftViewer, RetrievalPanel, PipelineViz, …
